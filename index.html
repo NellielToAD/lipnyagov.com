@@ -53,6 +53,17 @@
   .card a.gh{align-self:flex-start;text-decoration:none;font-weight:600;font-size:14px;color:var(--accent)}
   .card a.gh:hover{text-decoration:underline}
 
+  .event{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;
+         background:linear-gradient(115deg,#0b1220,#13213d);color:#fff;border-radius:20px;padding:28px 30px}
+  .event h2{color:#fff;margin:6px 0 6px}
+  .event .sub{color:#b9c3d6}
+  .event-date{color:#f2e45a;font-weight:600;font-size:14px}
+  .event .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn-event{background:#f2e45a;color:#111;border-radius:999px;padding:12px 22px}
+  .btn-event:hover{filter:brightness(1.05)}
+  .event .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35);border-radius:999px;padding:12px 22px}
+  .event .btn-ghost:hover{background:rgba(255,255,255,.08)}
+
   footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:14px}
   footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 
@@ -84,6 +95,22 @@
       <a class="btn btn-ghost" href="#projects">Мои проекты →</a>
     </div>
   </div>
+
+  <section id="event" style="padding:0 0 40px">
+    <div class="wrap">
+      <div class="event">
+        <div>
+          <div class="event-date">10 декабря · 12:00 · ресторан «Чешуя», ул. Ленина, 118а</div>
+          <h2>Акселератор GenAI</h2>
+          <p class="sub" style="margin:0">Закрытый бизнес-ланч о цифровой трансформации и ИИ-агентах для бизнеса.</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-event" href="/genai/">Зарегистрироваться</a>
+          <a class="btn btn-ghost" href="/bingo/">ИИ-бинго</a>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section id="projects">
     <div class="wrap">

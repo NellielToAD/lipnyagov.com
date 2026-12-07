@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ИИ-бинго · Акселератор GenAI</title>
+<meta name="description" content="Найдите гостя, который… Соберите три в ряд и получите приз.">
+<meta name="theme-color" content="#f3f7fa">
+<style>
+  :root{--ink:#121a24;--muted:#5f6b78;--blue:#1f6fe5;--green:#13a36f;--line:#e2e8ee}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh;
+       background:radial-gradient(70% 60% at 100% 0%,#e3f4ee 0%,transparent 60%),
+                  radial-gradient(60% 60% at 0% 100%,#e6eefb 0%,transparent 60%),#f3f7fa}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 20px 48px;display:grid;
+        grid-template-columns:minmax(0,.8fr) minmax(0,1fr);grid-template-areas:"head board" "info board";
+        column-gap:48px;align-content:center;align-items:center;min-height:100vh}
+  .head{grid-area:head;align-self:end}.info{grid-area:info;align-self:start}.right{grid-area:board}
+  .eyebrow{display:flex;align-items:center;gap:12px;color:#14907a;font-weight:600;font-size:15px}
+  .eyebrow:after{content:"";width:46px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--green))}
+  h1{font-size:clamp(34px,4.6vw,58px);line-height:1.08;margin:16px 0 30px;font-weight:500;letter-spacing:-.5px}
+  h1 b{font-weight:800;background:linear-gradient(100deg,var(--blue) 0%,#19a4b3 55%,var(--green) 100%);
+       -webkit-background-clip:text;background-clip:text;color:transparent}
+  .steps{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+  .steps li{display:flex;gap:22px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 24px}
+  .steps .n{font-size:38px;font-weight:700;color:#1b7fb0;width:26px;text-align:center}
+  .steps b{display:block;font-size:19px;margin-bottom:2px}
+  .steps span{color:var(--muted);font-size:16px}
+  .score{margin-top:18px;color:var(--muted);font-size:15px}
+  .reset{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0;margin-left:8px}
+
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .cell{position:relative;aspect-ratio:1.25/1;border:0;border-radius:18px;padding:14px;cursor:pointer;color:#fff;
+        font:inherit;font-weight:700;font-size:clamp(14px,1.55vw,21px);line-height:1.3;text-align:center;
+        background:linear-gradient(120deg,#1f6fe5 0%,#109aa8 55%,#13a36f 100%);
+        box-shadow:0 6px 18px rgba(20,90,150,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+        transition:transform .12s,box-shadow .2s,background .2s}
+  .cell:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,90,150,.26)}
+  .cell .who{display:none;font-weight:600;font-size:.8em;padding:4px 12px;border-radius:999px;background:#fff;color:#0f6f5a;max-width:100%;
+             overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cell.on{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 3px #13a36f,0 6px 18px rgba(20,90,150,.12)}
+  .cell.on .who{display:block;background:linear-gradient(110deg,var(--blue),var(--green));color:#fff}
+  .cell.on:before{content:"✓";position:absolute;top:10px;right:12px;width:26px;height:26px;border-radius:50%;
+                  background:#13a36f;color:#fff;font-size:15px;display:grid;place-items:center}
+  .cell.win{animation:pulse 1s ease 2;box-shadow:inset 0 0 0 4px #f2b705,0 8px 26px rgba(242,183,5,.35)}
+  @keyframes pulse{50%{transform:scale(1.04)}}
+
+  /* окно ввода */
+  .modal{position:fixed;inset:0;background:rgba(15,24,36,.45);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:16px}
+  .modal.open{display:flex}
+  @media(min-width:700px){.modal{align-items:center}}
+  .sheet{width:100%;max-width:440px;background:#fff;border-radius:22px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .sheet .q{color:var(--muted);font-size:14px;margin:0 0 4px}
+  .sheet h3{margin:0 0 16px;font-size:21px;line-height:1.3}
+  .sheet input{width:100%;height:50px;border:1px solid #cfd8e1;border-radius:12px;padding:0 14px;font:inherit;font-size:17px;outline:none;margin-bottom:10px}
+  .sheet input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(31,111,229,.15)}
+  .sheet .hint{min-height:20px;color:#c0392b;font-size:14px;margin:0 0 6px}
+  .row{display:flex;gap:10px}
+  .btn{flex:1;height:48px;border-radius:12px;border:0;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+  .btn.main{background:linear-gradient(110deg,var(--blue),var(--green));color:#fff}
+  .btn.sec{background:#eef2f6;color:var(--ink)}
+  .btn[disabled]{opacity:.6}
+
+  /* бинго */
+  .win-box{text-align:center}
+  .win-box .big{font-size:56px;font-weight:800;margin:0;background:linear-gradient(100deg,var(--blue),var(--green));
+                -webkit-background-clip:text;background-clip:text;color:transparent}
+  .win-box p{color:var(--muted);margin:6px 0 18px;font-size:16px;line-height:1.45}
+  .place{font-size:20px;font-weight:700;margin:4px 0 8px;color:var(--ink)}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+  .confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+  @media(max-width:900px){
+    .wrap{grid-template-columns:1fr;grid-template-areas:"head" "board" "info";row-gap:18px;padding:24px 14px 40px;min-height:0}
+    h1{margin:10px 0 0;font-size:32px}
+    .steps li{padding:12px 16px;gap:16px}.steps .n{font-size:30px}.steps b{font-size:17px}.steps span{font-size:14.5px}
+    .board{gap:8px}
+    .cell{aspect-ratio:1/1;border-radius:14px;padding:8px;font-size:clamp(11.5px,3.4vw,16px);gap:5px}
+    .cell.on:before{top:6px;right:6px;width:20px;height:20px;font-size:12px}
+    .cell .who{padding:3px 8px}
+    .score{margin-top:0}.info{display:flex;flex-direction:column-reverse;gap:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="eyebrow">Пока собираемся · 11:30–12:00</div>
+    <h1>ИИ-бинго: <b>найдите гостя, который…</b></h1>
+  </div>
+  <div class="info">
+    <ol class="steps">
+      <li><div class="n">1</div><div><b>Знакомьтесь с гостями</b><span>Ищите тех, кто подходит под клетку</span></div></li>
+      <li><div class="n">2</div><div><b>Нажмите на клетку и впишите имя</b><span>Один гость — одна клетка</span></div></li>
+      <li><div class="n">3</div><div><b>Три в ряд — «Бинго!»</b><span>Приз первым трём вручим на открытии</span></div></li>
+    </ol>
+    <div class="score" id="score"></div>
+  </div>
+  <div class="right">
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+(function(){
+  var API = 'https://my.lipnyagov.com:9443/api/public/bingo';
+  var CELLS = [
+    'каждый день пользуется нейросетью', 'ни разу не пробовал ИИ в работе', 'просил нейросеть написать поздравление',
+    'работает в той же отрасли, что и вы', 'хочет отдать ИИ отчёты', 'спорил с голосовым помощником',
+    'пришёл с задачей для агента', 'генерировал картинку нейросетью', 'уверен, что ИИ не заменит его профессию'
+  ];
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var KEY = 'genai-bingo-v1';
+
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ return {}; } }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  var st = load();
+  st.names = st.names || ['','','','','','','','',''];
+  st.device = st.device || (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+  save();
+
+  var board = document.getElementById('board'), modal = document.getElementById('modal'), sheet = document.getElementById('sheet');
+
+  function render(){
+    board.innerHTML = '';
+    CELLS.forEach(function(t, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cell' + (st.names[i] ? ' on' : '');
+      b.innerHTML = '<span>' + esc(t) + '</span><span class="who">' + esc(st.names[i] || '') + '</span>';
+      b.addEventListener('click', function(){ openCell(i); });
+      board.appendChild(b);
+    });
+    var n = st.names.filter(Boolean).length;
+    var sc = document.getElementById('score');
+    sc.innerHTML = n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · вы собрали «Бинго!» — место №' + st.place : '') +
+                        (winLine() && !st.place ? '<button class="reset" id="claim">отправить «Бинго!»</button>' : '') +
+                        '<button class="reset" id="reset">начать заново</button>') : '';
+    var cl = document.getElementById('claim');
+    if (cl) cl.onclick = bingo;
+    var r = document.getElementById('reset');
+    if (r) r.onclick = function(){
+      sheet.innerHTML = '<h3>Очистить карточку?</h3><p class="q" style="margin-bottom:16px">Все вписанные имена удалятся.</p>' +
+        '<div class="row"><button class="btn sec" id="no">Отмена</button><button class="btn main" id="yes">Очистить</button></div>';
+      modal.classList.add('open');
+      document.getElementById('no').onclick = close;
+      document.getElementById('yes').onclick = function(){ st.names = ['','','','','','','','','']; save(); close(); render(); };
+    };
+    var line = winLine();
+    if (line) line.forEach(function(k){ board.children[k].classList.add('win'); });
+  }
+
+  function winLine(){
+    for (var i = 0; i < LINES.length; i++) {
+      var l = LINES[i];
+      if (st.names[l[0]] && st.names[l[1]] && st.names[l[2]]) return l;
+    }
+    return null;
+  }
+
+  function close(){ modal.classList.remove('open'); }
+  modal.addEventListener('click', function(e){ if (e.target === modal) close(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+
+  function openCell(i){
+    var had = st.names[i];
+    sheet.innerHTML =
+      '<p class="q">Найдите гостя, который…</p><h3>' + esc(CELLS[i]) + '</h3>' +
+      '<input id="who" placeholder="Имя гостя" maxlength="60" autocomplete="off" value="' + esc(had || '') + '">' +
+      '<div class="hint" id="hint"></div>' +
+      '<div class="row">' + (had ? '<button class="btn sec" id="clear">Снять отметку</button>' : '<button class="btn sec" id="cancel">Отмена</button>') +
+      '<button class="btn main" id="ok">Отметить</button></div>';
+    modal.classList.add('open');
+    var inp = document.getElementById('who');
+    setTimeout(function(){ inp.focus(); }, 50);
+    var c = document.getElementById(had ? 'clear' : 'cancel');
+    c.onclick = function(){ if (had) { st.names[i] = ''; save(); render(); } close(); };
+    function ok(){
+      var v = inp.value.replace(/\s+/g, ' ').trim();
+      if (v.length < 2) { document.getElementById('hint').textContent = 'Впишите имя гостя'; return; }
+      var dup = st.names.findIndex(function(x, k){ return k !== i && x && x.toLowerCase() === v.toLowerCase(); });
+      if (dup >= 0) { document.getElementById('hint').textContent = 'Этот гость уже в другой клетке — один гость, одна клетка'; return; }
+      var before = !!winLine();
+      st.names[i] = v; save(); close(); render();
+      if (!before && winLine() && !st.place) setTimeout(bingo, 350);
+    }
+    document.getElementById('ok').onclick = ok;
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') ok(); });
+  }
+
+  function confetti(){
+    var box = document.createElement('div'); box.className = 'confetti';
+    var colors = ['#1f6fe5','#13a36f','#19a4b3','#f2b705','#7cc6ff'];
+    for (var k = 0; k < 90; k++) {
+      var p = document.createElement('i');
+      p.style.left = Math.random()*100 + 'vw';
+      p.style.background = colors[k % colors.length];
+      p.style.animationDuration = (2.2 + Math.random()*2) + 's';
+      p.style.animationDelay = (Math.random()*0.6) + 's';
+      box.appendChild(p);
+    }
+    document.body.appendChild(box); setTimeout(function(){ box.remove(); }, 5000);
+  }
+
+  function bingo(){
+    confetti();
+    sheet.innerHTML =
+      '<div class="win-box"><p class="big">Бинго!</p><p>Три в ряд! Оставьте имя, чтобы организаторы знали, кому вручить приз.</p></div>' +
+      '<input id="pn" placeholder="Ваше имя и фамилия" maxlength="80" autocomplete="name" value="' + esc(st.player || '') + '">' +
+      '<input id="pc" placeholder="Компания" maxlength="120" autocomplete="organization" value="' + esc(st.company || '') + '">' +
+      '<div class="hint" id="hint"></div>' +
+      '<div class="row"><button class="btn sec" id="later">Позже</button><button class="btn main" id="send">Забрать приз</button></div>';
+    modal.classList.add('open');
+    document.getElementById('later').onclick = close;
+    document.getElementById('send').onclick = function(){
+      var n = document.getElementById('pn').value.trim(), co = document.getElementById('pc').value.trim();
+      var hint = document.getElementById('hint');
+      if (n.length < 2) { hint.textContent = 'Впишите своё имя'; return; }
+      st.player = n; st.company = co; save();
+      var b = this; b.disabled = true; b.textContent = 'Отправляем…';
+      fetch(API, {method:'POST', headers:{'Content-Type':'application/json'},
+                  body: JSON.stringify({device: st.device, name: n, company: co, cells: st.names})})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if (!j.ok) throw new Error(j.error || 'Ошибка');
+          st.place = j.place; save(); render();
+          sheet.innerHTML = '<div class="win-box"><p class="big">Бинго!</p>' +
+            '<p class="place">Вы ' + j.place + '-й, кто собрал три в ряд</p>' +
+            '<p>' + (j.place <= 3 ? 'Вы в числе первых трёх — приз ваш! Подойдите к организаторам на открытии.'
+                                  : 'Призы достались первым трём, но вы отлично познакомились. Можно продолжать собирать карточку!') + '</p>' +
+            '<button class="btn main" style="width:100%" id="fin">Отлично</button></div>';
+          document.getElementById('fin').onclick = close;
+        })
+        .catch(function(){ hint.textContent = 'Не получилось отправить — проверьте интернет и нажмите ещё раз'; b.disabled = false; b.textContent = 'Забрать приз'; });
+    };
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

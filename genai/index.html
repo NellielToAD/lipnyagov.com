@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Регистрация на GenAI · 10 декабря</title>
+<meta name="description" content="Акселератор GenAI — 10 декабря, 12:00, ресторан «Чешуя», ул. Ленина, 118а. Регистрация участников.">
+<meta property="og:title" content="Регистрация на GenAI · 10 декабря">
+<meta property="og:description" content="12:00 · Ресторан «Чешуя», ул. Ленина, 118а">
+<meta name="theme-color" content="#05070d">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:#05070d;color:#fff;font-family:Roboto,-apple-system,"Segoe UI",Arial,sans-serif;
+       min-height:100vh;overflow-x:hidden;position:relative}
+
+  /* ---------- фон: свечение, частицы и стеклянные кубы ---------- */
+  .bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+      background:radial-gradient(60% 45% at 80% 18%,rgba(64,110,255,.28),transparent 70%),
+                 radial-gradient(50% 40% at 10% 85%,rgba(40,90,220,.18),transparent 70%),
+                 #05070d}
+  .dots{position:absolute;inset:0;
+        background-image:radial-gradient(rgba(150,190,255,.55) 1px,transparent 1.4px),
+                         radial-gradient(rgba(150,190,255,.3) 1px,transparent 1.4px);
+        background-size:140px 140px,90px 90px;background-position:20px 40px,70px 10px;opacity:.45}
+  .scene{position:absolute;perspective:900px}
+  .cube{position:absolute;transform-style:preserve-3d;animation:spin 38s linear infinite}
+  .cube i{position:absolute;inset:0;border:1px solid rgba(140,180,255,.45);
+          background:linear-gradient(135deg,rgba(110,160,255,.16),rgba(40,70,160,.04));
+          box-shadow:inset 0 0 24px rgba(120,170,255,.18)}
+  @keyframes spin{from{transform:rotateX(-24deg) rotateY(0)}to{transform:rotateX(-24deg) rotateY(360deg)}}
+
+  /* ---------- форма ---------- */
+  .page{position:relative;z-index:1;max-width:440px;margin:0 auto;padding:56px 18px 48px}
+  h1{font-size:30px;font-weight:700;text-align:center;margin:0 0 22px;letter-spacing:.2px}
+  .meta{text-align:center;font-size:19px;font-weight:300;line-height:1.5;margin:0 0 34px;color:#e9edf7}
+  label{display:block;font-weight:700;font-size:16px;margin:0 0 10px}
+  .field{margin:0 0 22px}
+  input[type=text],input[type=tel]{width:100%;height:50px;border:0;border-radius:2px;background:#fff;color:#111;
+       font:inherit;font-size:17px;padding:0 18px;outline:none;transition:box-shadow .15s}
+  input::placeholder{color:#8a8a8a}
+  input:focus{box-shadow:0 0 0 3px rgba(242,228,90,.55)}
+  input.bad{box-shadow:0 0 0 3px rgba(255,92,92,.7)}
+  .consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:#c9d0de;margin:4px 0 22px;cursor:pointer}
+  .consent input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:#f2e45a}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  button.go{width:100%;height:50px;border:0;border-radius:999px;background:#f2e45a;color:#111;
+            font:inherit;font-weight:700;font-size:17px;cursor:pointer;transition:transform .1s,filter .15s}
+  button.go:hover{filter:brightness(1.05)}
+  button.go:active{transform:scale(.99)}
+  button.go[disabled]{opacity:.6;cursor:default}
+  .err{min-height:22px;margin:12px 0 0;text-align:center;color:#ff9b9b;font-size:15px}
+
+  /* ---------- успех ---------- */
+  .done{display:none;text-align:center;padding-top:8px}
+  .done .ok{width:72px;height:72px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;
+            background:#f2e45a;color:#111;font-size:38px;font-weight:700}
+  .done h2{font-size:26px;margin:0 0 10px}
+  .done p{color:#cfd6e4;font-size:17px;line-height:1.5;margin:0 0 26px}
+  .alt{display:block;width:100%;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);
+       color:#fff;text-decoration:none;font-weight:600;margin:0 0 12px;background:rgba(255,255,255,.04)}
+  .alt:hover{background:rgba(255,255,255,.1)}
+  .sent .form{display:none}.sent .done{display:block}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <div class="dots"></div>
+  <div id="cubes"></div>
+</div>
+
+<main class="page">
+  <h1>Регистрация на GenAI</h1>
+  <p class="meta">10 декабря<br>12:00<br>Ресторан «Чешуя», ул.Ленина, 118а</p>
+
+  <form class="form" id="f" novalidate>
+    <div class="field">
+      <label for="name">Имя Фамилия</label>
+      <input type="text" id="name" name="name" placeholder="Иван Иванов" autocomplete="name" required>
+    </div>
+    <div class="field">
+      <label for="phone">Контактный номер телефона</label>
+      <input type="tel" id="phone" name="phone" placeholder="+7 999-999-99-99" autocomplete="tel" inputmode="tel" required>
+    </div>
+    <div class="field">
+      <label for="company">Наименование компании</label>
+      <input type="text" id="company" name="company" autocomplete="organization" required>
+    </div>
+    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="consent"><input type="checkbox" id="consent" name="consent" checked>
+      <span>Согласен на обработку персональных данных для участия в мероприятии</span></label>
+    <button class="go" type="submit" id="go">Зарегистрироваться</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+
+  <div class="done">
+    <div class="ok">✓</div>
+    <h2 id="doneTitle">Вы зарегистрированы!</h2>
+    <p>Ждём вас 10 декабря в 12:00<br>в ресторане «Чешуя», ул. Ленина, 118а.<br>Сбор гостей с 11:30.</p>
+    <a class="alt" href="#" id="ics">Добавить в календарь</a>
+    <a class="alt" href="https://yandex.ru/maps/?text=%D0%9A%D1%80%D0%B0%D1%81%D0%BD%D0%BE%D1%8F%D1%80%D1%81%D0%BA%2C%20%D1%83%D0%BB.%20%D0%9B%D0%B5%D0%BD%D0%B8%D0%BD%D0%B0%2C%20118%D0%B0" target="_blank" rel="noopener">Как добраться</a>
+    <a class="alt" href="/bingo/">ИИ-бинго для гостей →</a>
+  </div>
+</main>
+
+<script>
+(function(){
+  var API = 'https://my.lipnyagov.com:9443/api/public/register';
+
+  /* кубы на фоне */
+  var cubes = [[78,8,150,0],[88,32,90,-9],[62,24,70,-17],[6,70,80,-5],[90,74,120,-22]];
+  var host = document.getElementById('cubes');
+  cubes.forEach(function(c){
+    var s = c[2], h = s/2;
+    var sc = document.createElement('div'); sc.className = 'scene';
+    sc.style.cssText = 'left:'+c[0]+'%;top:'+c[1]+'%;width:'+s+'px;height:'+s+'px;margin-left:'+(-h)+'px';
+    var cu = document.createElement('div'); cu.className = 'cube';
+    cu.style.cssText = 'width:'+s+'px;height:'+s+'px;animation-delay:'+c[3]+'s';
+    ['rotateY(0)','rotateY(90deg)','rotateY(180deg)','rotateY(-90deg)','rotateX(90deg)','rotateX(-90deg)'].forEach(function(t){
+      var f = document.createElement('i'); f.style.transform = t+' translateZ('+h+'px)'; cu.appendChild(f);
+    });
+    sc.appendChild(cu); host.appendChild(sc);
+  });
+
+  /* маска телефона */
+  var phone = document.getElementById('phone');
+  phone.addEventListener('input', function(){
+    var d = phone.value.replace(/\D/g,'');
+    if (!d) { phone.value = ''; return; }
+    if (d[0] === '8') d = '7' + d.slice(1);
+    if (d[0] !== '7') d = '7' + d;
+    d = d.slice(0, 11);
+    var r = '+7';
+    if (d.length > 1) r += ' ' + d.slice(1,4);
+    if (d.length > 4) r += '-' + d.slice(4,7);
+    if (d.length > 7) r += '-' + d.slice(7,9);
+    if (d.length > 9) r += '-' + d.slice(9,11);
+    phone.value = r;
+  });
+
+  /* календарь (.ics): 12:00–15:00 по Красноярску = 05:00–08:00 UTC */
+  document.getElementById('ics').addEventListener('click', function(e){
+    e.preventDefault();
+    var ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//lipnyagov//genai//RU','BEGIN:VEVENT',
+      'UID:genai-20261210@lipnyagov.com','DTSTAMP:20261207T000000Z',
+      'DTSTART:20261210T050000Z','DTEND:20261210T080000Z',
+      'SUMMARY:Акселератор GenAI','LOCATION:Ресторан «Чешуя»\\, ул. Ленина\\, 118а\\, Красноярск',
+      'DESCRIPTION:Сбор гостей с 11:30. Начало в 12:00.','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], {type:'text/calendar;charset=utf-8'}));
+    a.download = 'GenAI-10-dekabrya.ics'; document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  /* отправка */
+  var f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
+  var src = new URLSearchParams(location.search).get('from') || '';
+  f.addEventListener('submit', function(e){
+    e.preventDefault(); err.textContent = '';
+    var bad = null;
+    ['name','phone','company'].forEach(function(id){
+      var el = document.getElementById(id), v = el.value.trim();
+      var ok = id === 'phone' ? v.replace(/\D/g,'').length >= 11 : v.length >= 2;
+      el.classList.toggle('bad', !ok); if (!ok && !bad) bad = el;
+    });
+    if (bad) { bad.focus(); err.textContent = 'Заполните, пожалуйста, все поля'; return; }
+    if (!document.getElementById('consent').checked) { err.textContent = 'Отметьте согласие на обработку данных'; return; }
+
+    var body = new URLSearchParams({
+      name: f.elements.name.value, phone: f.elements.phone.value, company: f.elements.company.value,
+      consent: '1', website: f.elements.website.value, source: src
+    });
+    go.disabled = true; go.textContent = 'Отправляем…';
+    fetch(API, {method:'POST', body: body})
+      .then(function(r){ return r.json().then(function(j){ return [r.ok, j]; }); })
+      .then(function(res){
+        if (res[0] && res[1].ok) {
+          if (res[1].already) document.getElementById('doneTitle').textContent = 'Вы уже зарегистрированы!';
+          document.body.classList.add('sent'); window.scrollTo(0,0);
+        } else { throw new Error(res[1].error || 'Ошибка'); }
+      })
+      .catch(function(x){
+        err.textContent = (x && x.message && x.message !== 'Failed to fetch' && x.message.indexOf('NetworkError') < 0)
+          ? x.message : 'Не получилось отправить. Проверьте интернет и попробуйте ещё раз.';
+      })
+      .finally(function(){ go.disabled = false; go.textContent = 'Зарегистрироваться'; });
+  });
+  ['name','phone','company'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', function(){ this.classList.remove('bad'); });
+  });
+})();
+</script>
+</body>
+</html>
