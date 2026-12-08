@@ -28,6 +28,9 @@
   .steps span{color:var(--muted);font-size:16px}
   .score{margin-top:18px;color:var(--muted);font-size:15px}
   .me{margin-bottom:6px;color:var(--ink)}
+  .fin{background:linear-gradient(110deg,var(--blue),var(--green));color:#fff;font-weight:700;border-radius:14px;padding:12px 14px;margin:4px 0 10px}
+  body.done .cell{opacity:.75;cursor:default}
+  body.done .cell:hover{transform:none}
   .ttl-me{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0 10px;
           box-shadow:0 6px 18px rgba(20,90,150,.08)}
   .ttl-me .te{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:24px;
@@ -150,13 +153,15 @@
     });
     var n = st.names.filter(Boolean).length;
     var sc = document.getElementById('score');
-    sc.innerHTML = (st.player ? '<div class="me">Вы: <b>' + esc(st.player) + '</b>' + (st.company ? ' · ' + esc(st.company) : '') +
+    document.body.classList.toggle('done', !!st.finished);
+    sc.innerHTML = (st.finished ? '<div class="fin">🏁 Игра завершена — итоги и звания на экране в зале</div>' : '') +
+                   (st.player ? '<div class="me">Вы: <b>' + esc(st.player) + '</b>' + (st.company ? ' · ' + esc(st.company) : '') +
                                 '<button class="reset" id="edit">изменить</button></div>' : '') +
-                   (st.title ? '<div class="ttl-me"><span class="te">' + esc(st.title.emoji) + '</span><span><small>Ваш ИИ-титул</small><b>' +
+                   (st.title ? '<div class="ttl-me"><span class="te">' + esc(st.title.emoji) + '</span><span><small>' + (st.finished ? 'Ваше итоговое звание' : 'Ваш ИИ-титул') + '</small><b>' +
                                esc(st.title.title) + '</b><em>' + esc(st.title.desc) + '</em></span></div>' : '') +
                    (n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · «Бинго!» собрано' : '') +
-                        (winLine() && !st.place ? '<button class="reset" id="claim">отправить «Бинго!»</button>' : '') +
-                        '<button class="reset" id="reset">начать заново</button>') : '');
+                        (winLine() && !st.place && !st.finished ? '<button class="reset" id="claim">отправить «Бинго!»</button>' : '') +
+                        (st.finished ? '' : '<button class="reset" id="reset">начать заново</button>')) : '');
     var ed = document.getElementById('edit');
     if (ed) ed.onclick = function(){ intro(); };
     var cl = document.getElementById('claim');
@@ -219,12 +224,27 @@
       fetch(API_P, {method:'POST', headers:{'Content-Type':'application/json'},
                     body: JSON.stringify({device: st.device, name: st.player, company: st.company, cells: st.names})})
         .then(function(r){ if (!r.ok) throw 0; return r.json(); })
-        .then(function(j){ setTitle(j.title); })
+        .then(function(j){ setTitle(j.title); setFinished(!!j.finished); })
         .catch(function(){ syncAgain = true; })
         .finally(function(){ syncBusy = false; if (syncAgain) { syncAgain = false; setTimeout(sync, 4000); } });
     }, 250);
   }
 
+  function setFinished(v){
+    if (!!st.finished === v) return;
+    st.finished = v; save(); render();
+    if (v) showFinished();
+  }
+  function showFinished(){
+    var t = st.title;
+    sheet.innerHTML = '<div class="win-box"><p class="big" style="font-size:40px">Игра завершена</p>' +
+      (t ? '<p style="margin:6px 0 2px">Ваше звание</p><p class="place">' + esc(t.emoji) + ' ' + esc(t.title) + '</p><p>' + esc(t.desc) + '</p>'
+         : '<p>Спасибо за игру!</p>') +
+      '<p>Итоги и звания всех участников — на экране в зале.</p>' +
+      '<button class="btn main" style="width:100%" id="fin">Отлично</button></div>';
+    modal.dataset.lock = ''; modal.classList.add('open');
+    document.getElementById('fin').onclick = close;
+  }
   function setTitle(t){
     if (!t) return;
     var changed = !st.title || st.title.title !== t.title;
@@ -234,12 +254,13 @@
   function pollTitle(){
     if (st.player && document.visibilityState !== 'hidden') {
       fetch(API_ME, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({device: st.device})})
-        .then(function(r){ return r.json(); }).then(function(j){ setTitle(j.title); }).catch(function(){});
+        .then(function(r){ return r.json(); }).then(function(j){ setTitle(j.title); setFinished(!!j.finished); }).catch(function(){});
     }
-    setTimeout(pollTitle, 20000);
+    setTimeout(pollTitle, 10000);
   }
 
   function openCell(i){
+    if (st.finished) { showFinished(); return; }
     if (!st.player) { intro(function(){ openCell(i); }); return; }
     var had = st.names[i];
     sheet.innerHTML =
@@ -292,6 +313,7 @@
                   body: JSON.stringify({device: st.device, name: st.player, company: st.company, cells: st.names})})
         .then(function(r){ return r.json(); })
         .then(function(j){
+          if (j.finished) { setTitle(j.title); setFinished(true); showFinished(); return; }
           if (!j.ok) throw new Error(j.error || 'Ошибка');
           st.place = j.place; save(); setTitle(j.title); render();
           var t = j.title || st.title;
@@ -314,7 +336,7 @@
 
   render();
   if (!st.player) intro(); else sync();
-  setTimeout(pollTitle, 20000);
+  setTimeout(pollTitle, 10000);
 })();
 </script>
 </body>
