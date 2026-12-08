@@ -27,6 +27,7 @@
   .steps b{display:block;font-size:19px;margin-bottom:2px}
   .steps span{color:var(--muted);font-size:16px}
   .score{margin-top:18px;color:var(--muted);font-size:15px}
+  .me{margin-bottom:6px;color:var(--ink)}
   .reset{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0;margin-left:8px}
 
   .board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -109,6 +110,7 @@
 <script>
 (function(){
   var API = 'https://my.lipnyagov.com:9443/api/public/bingo';
+  var API_P = 'https://my.lipnyagov.com:9443/api/public/bingo/progress';
   var CELLS = [
     'каждый день пользуется нейросетью', 'ни разу не пробовал ИИ в работе', 'просил нейросеть написать поздравление',
     'работает в той же отрасли, что и вы', 'хочет отдать ИИ отчёты', 'спорил с голосовым помощником',
@@ -140,9 +142,13 @@
     });
     var n = st.names.filter(Boolean).length;
     var sc = document.getElementById('score');
-    sc.innerHTML = n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · вы собрали «Бинго!» — место №' + st.place : '') +
+    sc.innerHTML = (st.player ? '<div class="me">Вы: <b>' + esc(st.player) + '</b>' + (st.company ? ' · ' + esc(st.company) : '') +
+                                '<button class="reset" id="edit">изменить</button></div>' : '') +
+                   (n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · вы собрали «Бинго!» — место №' + st.place : '') +
                         (winLine() && !st.place ? '<button class="reset" id="claim">отправить «Бинго!»</button>' : '') +
-                        '<button class="reset" id="reset">начать заново</button>') : '';
+                        '<button class="reset" id="reset">начать заново</button>') : '');
+    var ed = document.getElementById('edit');
+    if (ed) ed.onclick = function(){ intro(); };
     var cl = document.getElementById('claim');
     if (cl) cl.onclick = bingo;
     var r = document.getElementById('reset');
@@ -151,7 +157,7 @@
         '<div class="row"><button class="btn sec" id="no">Отмена</button><button class="btn main" id="yes">Очистить</button></div>';
       modal.classList.add('open');
       document.getElementById('no').onclick = close;
-      document.getElementById('yes').onclick = function(){ st.names = ['','','','','','','','','']; save(); close(); render(); };
+      document.getElementById('yes').onclick = function(){ st.names = ['','','','','','','','','']; save(); close(); render(); sync(); };
     };
     var line = winLine();
     if (line) line.forEach(function(k){ board.children[k].classList.add('win'); });
@@ -165,11 +171,51 @@
     return null;
   }
 
-  function close(){ modal.classList.remove('open'); }
+  function close(){ if (modal.dataset.lock) return; modal.classList.remove('open'); }
   modal.addEventListener('click', function(e){ if (e.target === modal) close(); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
 
+  function intro(then){
+    sheet.innerHTML =
+      '<p class="q">ИИ-бинго · Акселератор GenAI</p><h3>Как вас представить?</h3>' +
+      '<input id="pn" placeholder="Имя и фамилия" maxlength="80" autocomplete="name" value="' + esc(st.player || '') + '">' +
+      '<input id="pc" placeholder="Компания" maxlength="120" autocomplete="organization" value="' + esc(st.company || '') + '">' +
+      '<div class="hint" id="hint"></div>' +
+      '<p class="q" style="margin:0 0 14px">Ваша карточка будет видна на экране в зале.</p>' +
+      '<button class="btn main" style="width:100%" id="go">Начать игру</button>';
+    modal.classList.add('open'); modal.dataset.lock = st.player ? '' : '1';
+    setTimeout(function(){ document.getElementById(st.player ? 'pc' : 'pn').focus(); }, 50);
+    function go(){
+      var n = document.getElementById('pn').value.replace(/\s+/g, ' ').trim();
+      var co = document.getElementById('pc').value.replace(/\s+/g, ' ').trim();
+      var hint = document.getElementById('hint');
+      if (n.length < 2) { hint.textContent = 'Впишите имя'; return; }
+      if (co.length < 2) { hint.textContent = 'Впишите компанию'; return; }
+      st.player = n; st.company = co; save();
+      modal.dataset.lock = ''; close(); render(); sync();
+      if (then) then();
+    }
+    document.getElementById('go').onclick = go;
+    sheet.querySelectorAll('input').forEach(function(x){ x.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); }); });
+  }
+
+  var syncT, syncBusy = false, syncAgain = false;
+  function sync(){
+    if (!st.player) return;
+    clearTimeout(syncT);
+    syncT = setTimeout(function(){
+      if (syncBusy) { syncAgain = true; return; }
+      syncBusy = true;
+      fetch(API_P, {method:'POST', headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({device: st.device, name: st.player, company: st.company, cells: st.names})})
+        .then(function(r){ if (!r.ok) throw 0; })
+        .catch(function(){ syncAgain = true; })
+        .finally(function(){ syncBusy = false; if (syncAgain) { syncAgain = false; setTimeout(sync, 4000); } });
+    }, 250);
+  }
+
   function openCell(i){
+    if (!st.player) { intro(function(){ openCell(i); }); return; }
     var had = st.names[i];
     sheet.innerHTML =
       '<p class="q">Найдите гостя, который…</p><h3>' + esc(CELLS[i]) + '</h3>' +
@@ -181,14 +227,14 @@
     var inp = document.getElementById('who');
     setTimeout(function(){ inp.focus(); }, 50);
     var c = document.getElementById(had ? 'clear' : 'cancel');
-    c.onclick = function(){ if (had) { st.names[i] = ''; save(); render(); } close(); };
+    c.onclick = function(){ if (had) { st.names[i] = ''; save(); render(); sync(); } close(); };
     function ok(){
       var v = inp.value.replace(/\s+/g, ' ').trim();
       if (v.length < 2) { document.getElementById('hint').textContent = 'Впишите имя гостя'; return; }
       var dup = st.names.findIndex(function(x, k){ return k !== i && x && x.toLowerCase() === v.toLowerCase(); });
       if (dup >= 0) { document.getElementById('hint').textContent = 'Этот гость уже в другой клетке — один гость, одна клетка'; return; }
       var before = !!winLine();
-      st.names[i] = v; save(); close(); render();
+      st.names[i] = v; save(); close(); render(); sync();
       if (!before && winLine() && !st.place) setTimeout(bingo, 350);
     }
     document.getElementById('ok').onclick = ok;
@@ -211,22 +257,14 @@
 
   function bingo(){
     confetti();
-    sheet.innerHTML =
-      '<div class="win-box"><p class="big">Бинго!</p><p>Три в ряд! Оставьте имя, чтобы организаторы знали, кому вручить приз.</p></div>' +
-      '<input id="pn" placeholder="Ваше имя и фамилия" maxlength="80" autocomplete="name" value="' + esc(st.player || '') + '">' +
-      '<input id="pc" placeholder="Компания" maxlength="120" autocomplete="organization" value="' + esc(st.company || '') + '">' +
-      '<div class="hint" id="hint"></div>' +
-      '<div class="row"><button class="btn sec" id="later">Позже</button><button class="btn main" id="send">Забрать приз</button></div>';
+    sheet.innerHTML = '<div class="win-box"><p class="big">Бинго!</p><p>Три в ряд! Отправляем организаторам…</p>' +
+      '<div class="hint" id="hint"></div><button class="btn main" style="width:100%;display:none" id="retry">Отправить ещё раз</button></div>';
     modal.classList.add('open');
-    document.getElementById('later').onclick = close;
-    document.getElementById('send').onclick = function(){
-      var n = document.getElementById('pn').value.trim(), co = document.getElementById('pc').value.trim();
-      var hint = document.getElementById('hint');
-      if (n.length < 2) { hint.textContent = 'Впишите своё имя'; return; }
-      st.player = n; st.company = co; save();
-      var b = this; b.disabled = true; b.textContent = 'Отправляем…';
+    function send(){
+      var hint = document.getElementById('hint'), rb = document.getElementById('retry');
+      if (hint) hint.textContent = ''; if (rb) rb.style.display = 'none';
       fetch(API, {method:'POST', headers:{'Content-Type':'application/json'},
-                  body: JSON.stringify({device: st.device, name: n, company: co, cells: st.names})})
+                  body: JSON.stringify({device: st.device, name: st.player, company: st.company, cells: st.names})})
         .then(function(r){ return r.json(); })
         .then(function(j){
           if (!j.ok) throw new Error(j.error || 'Ошибка');
@@ -238,11 +276,18 @@
             '<button class="btn main" style="width:100%" id="fin">Отлично</button></div>';
           document.getElementById('fin').onclick = close;
         })
-        .catch(function(){ hint.textContent = 'Не получилось отправить — проверьте интернет и нажмите ещё раз'; b.disabled = false; b.textContent = 'Забрать приз'; });
-    };
+        .catch(function(){
+          var h = document.getElementById('hint'), r = document.getElementById('retry');
+          if (h) h.textContent = 'Не получилось отправить — проверьте интернет';
+          if (r) { r.style.display = ''; r.onclick = send; }
+        });
+    }
+    if (!st.player) { modal.classList.remove('open'); intro(bingo); return; }
+    send();
   }
 
   render();
+  if (!st.player) intro(); else sync();
 })();
 </script>
 </body>
