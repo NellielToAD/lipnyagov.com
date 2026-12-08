@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ИИ-бинго · Акселератор GenAI</title>
-<meta name="description" content="Найдите гостя, который… Соберите три в ряд и получите приз.">
+<meta name="description" content="Найдите гостя, который… Соберите три в ряд и получите свой ИИ-титул.">
 <meta name="theme-color" content="#f3f7fa">
 <style>
   :root{--ink:#121a24;--muted:#5f6b78;--blue:#1f6fe5;--green:#13a36f;--line:#e2e8ee}
@@ -28,6 +28,13 @@
   .steps span{color:var(--muted);font-size:16px}
   .score{margin-top:18px;color:var(--muted);font-size:15px}
   .me{margin-bottom:6px;color:var(--ink)}
+  .ttl-me{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0 10px;
+          box-shadow:0 6px 18px rgba(20,90,150,.08)}
+  .ttl-me .te{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:24px;
+              background:linear-gradient(120deg,rgba(31,111,229,.12),rgba(19,163,111,.14))}
+  .ttl-me small{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .ttl-me b{display:block;font-size:17px;color:var(--ink);background:linear-gradient(100deg,var(--blue),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .ttl-me em{display:block;font-style:normal;font-size:13.5px;color:var(--muted)}
   .reset{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0;margin-left:8px}
 
   .board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -94,7 +101,7 @@
     <ol class="steps">
       <li><div class="n">1</div><div><b>Знакомьтесь с гостями</b><span>Ищите тех, кто подходит под клетку</span></div></li>
       <li><div class="n">2</div><div><b>Нажмите на клетку и впишите имя</b><span>Один гость — одна клетка</span></div></li>
-      <li><div class="n">3</div><div><b>Три в ряд — «Бинго!»</b><span>Приз первым трём вручим на открытии</span></div></li>
+      <li><div class="n">3</div><div><b>Три в ряд — «Бинго!»</b><span>Каждый игрок получит свой ИИ-титул</span></div></li>
     </ol>
     <div class="score" id="score"></div>
   </div>
@@ -111,6 +118,7 @@
 (function(){
   var API = 'https://my.lipnyagov.com:9443/api/public/bingo';
   var API_P = 'https://my.lipnyagov.com:9443/api/public/bingo/progress';
+  var API_ME = 'https://my.lipnyagov.com:9443/api/public/bingo/me';
   var CELLS = [
     'каждый день пользуется нейросетью', 'ни разу не пробовал ИИ в работе', 'просил нейросеть написать поздравление',
     'работает в той же отрасли, что и вы', 'хочет отдать ИИ отчёты', 'спорил с голосовым помощником',
@@ -144,7 +152,9 @@
     var sc = document.getElementById('score');
     sc.innerHTML = (st.player ? '<div class="me">Вы: <b>' + esc(st.player) + '</b>' + (st.company ? ' · ' + esc(st.company) : '') +
                                 '<button class="reset" id="edit">изменить</button></div>' : '') +
-                   (n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · вы собрали «Бинго!» — место №' + st.place : '') +
+                   (st.title ? '<div class="ttl-me"><span class="te">' + esc(st.title.emoji) + '</span><span><small>Ваш ИИ-титул</small><b>' +
+                               esc(st.title.title) + '</b><em>' + esc(st.title.desc) + '</em></span></div>' : '') +
+                   (n ? ('Отмечено ' + n + ' из 9' + (st.place ? ' · «Бинго!» собрано' : '') +
                         (winLine() && !st.place ? '<button class="reset" id="claim">отправить «Бинго!»</button>' : '') +
                         '<button class="reset" id="reset">начать заново</button>') : '');
     var ed = document.getElementById('edit');
@@ -208,10 +218,25 @@
       syncBusy = true;
       fetch(API_P, {method:'POST', headers:{'Content-Type':'application/json'},
                     body: JSON.stringify({device: st.device, name: st.player, company: st.company, cells: st.names})})
-        .then(function(r){ if (!r.ok) throw 0; })
+        .then(function(r){ if (!r.ok) throw 0; return r.json(); })
+        .then(function(j){ setTitle(j.title); })
         .catch(function(){ syncAgain = true; })
         .finally(function(){ syncBusy = false; if (syncAgain) { syncAgain = false; setTimeout(sync, 4000); } });
     }, 250);
+  }
+
+  function setTitle(t){
+    if (!t) return;
+    var changed = !st.title || st.title.title !== t.title;
+    st.title = t; save();
+    if (changed) render();
+  }
+  function pollTitle(){
+    if (st.player && document.visibilityState !== 'hidden') {
+      fetch(API_ME, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({device: st.device})})
+        .then(function(r){ return r.json(); }).then(function(j){ setTitle(j.title); }).catch(function(){});
+    }
+    setTimeout(pollTitle, 20000);
   }
 
   function openCell(i){
@@ -268,11 +293,12 @@
         .then(function(r){ return r.json(); })
         .then(function(j){
           if (!j.ok) throw new Error(j.error || 'Ошибка');
-          st.place = j.place; save(); render();
+          st.place = j.place; save(); setTitle(j.title); render();
+          var t = j.title || st.title;
           sheet.innerHTML = '<div class="win-box"><p class="big">Бинго!</p>' +
-            '<p class="place">Вы ' + j.place + '-й, кто собрал три в ряд</p>' +
-            '<p>' + (j.place <= 3 ? 'Вы в числе первых трёх — приз ваш! Подойдите к организаторам на открытии.'
-                                  : 'Призы достались первым трём, но вы отлично познакомились. Можно продолжать собирать карточку!') + '</p>' +
+            (t ? '<p style="margin:4px 0 2px">Ваш ИИ-титул</p><p class="place">' + esc(t.emoji) + ' ' + esc(t.title) + '</p><p>' + esc(t.desc) + '</p>'
+               : '<p>Три в ряд! Ваша карточка уже на экране в зале.</p>') +
+            '<p>Титул может измениться, пока идёт игра — продолжайте знакомиться!</p>' +
             '<button class="btn main" style="width:100%" id="fin">Отлично</button></div>';
           document.getElementById('fin').onclick = close;
         })
@@ -288,6 +314,7 @@
 
   render();
   if (!st.player) intro(); else sync();
+  setTimeout(pollTitle, 20000);
 })();
 </script>
 </body>
